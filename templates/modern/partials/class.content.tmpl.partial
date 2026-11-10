@@ -1,6 +1,7 @@
 {{!Licensed to the .NET Foundation under one or more agreements. The .NET Foundation licenses this file to you under the MIT license.}}
 <div class="markdown summary">{{{summary}}}</div>
 <div class="markdown conceptual">{{{conceptual}}}</div>
+{{>partials/apiVariants}}
 
 {{#syntax.content.0.value}}
 <div class="codewrapper">
