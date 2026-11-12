@@ -9,6 +9,7 @@ import { applyMonikerFilter } from './selector'
 import { enableSearch } from './search'
 import { renderToc } from './toc'
 import { initTheme } from './theme'
+import { initAppliesTo } from './appliesTo'
 import { renderBreadcrumb, renderInThisArticle, renderNavbar, renderOutline } from './nav'
 
 import 'bootstrap-icons/font/bootstrap-icons.scss'
@@ -50,7 +51,8 @@ async function init() {
       applyMonikerFilter().then(hidden => {
         monikerSectionsHidden = hidden
       }),
-      highlight()
+      highlight(),
+      initAppliesTo()
     ])
 
     // The outline should reflect the content that is visible after moniker filtering

@@ -156,4 +156,3 @@
 <h2 id="{{id}}_remarks">{{__global.remarks}}</h2>
 <div class="markdown level0 remarks">{{{remarks}}}</div>
 {{/remarks}}
-{{>partials/apiVariants}}
