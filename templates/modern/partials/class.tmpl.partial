@@ -21,6 +21,7 @@
 </h3>
 
 {{>partials/class.member}}
+{{>partials/apiVariants}}
 
 {{/children}}
 {{/children}}
