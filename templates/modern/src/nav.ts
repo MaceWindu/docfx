@@ -7,6 +7,7 @@ import { until } from 'lit-html/directives/until.js'
 import { breakWordLit, meta, isExternalHref, loc, options, isCursiveScript } from './helper'
 import { localeSelector, monikerSelector, versionSelector } from './selector'
 import { themePicker } from './theme'
+import { appliesToPicker, loadChoices, onSelectionChange } from './appliesTo'
 import { TocNode } from './toc'
 
 export type NavItem = {
@@ -29,7 +30,7 @@ export async function renderNavbar(): Promise<NavItem[]> {
   }
 
   const { iconLinks } = await options()
-  const navItems = await loadNavItems()
+  const [navItems, choices] = await Promise.all([loadNavItems(), loadChoices()])
   const activeItem = findActiveItem(navItems)
 
   const menuItem = item => {
@@ -65,6 +66,7 @@ export async function renderNavbar(): Promise<NavItem[]> {
     const icons = html`
       <form class="icons">
         ${iconLinks?.map(i => html`<a href="${i.href}" title="${i.title}" class="btn border-0"><i class="bi bi-${i.icon}"></i></a>`)}
+        ${appliesToPicker(choices)}
         ${until(version, '')}
         ${until(locale, '')}
         ${until(moniker, '')}
@@ -75,6 +77,7 @@ export async function renderNavbar(): Promise<NavItem[]> {
   }
 
   await renderCore()
+  onSelectionChange(renderCore)
 
   return activeItem ? [activeItem] : []
 
@@ -142,6 +145,8 @@ async function renderAnchors() {
 
 function inThisArticle(): TemplateResult {
   const headings = Array.from(document.querySelectorAll<HTMLHeadingElement>('article h2, article h3'))
+    // the content of an API for other frameworks is hidden until picked, and has headings of its own
+    .filter(h => !h.closest('[hidden]'))
     // Headings inside moniker sections that are hidden don't lead to visible content
     .filter(h => h.closest<HTMLElement>('div[data-moniker]')?.style.display !== 'none')
 
@@ -159,7 +164,7 @@ function inThisArticle(): TemplateResult {
 // The frameworks a member applies to are shown in its heading, but are not part of its name.
 function headingTitle(heading: HTMLHeadingElement): string {
   const title = heading.cloneNode(true) as HTMLHeadingElement
-  title.querySelectorAll('.applies-to').forEach(e => e.remove())
+  title.querySelectorAll('.applies-to, .applies-to-unavailable-badge').forEach(e => e.remove())
   return title.textContent
 }
 

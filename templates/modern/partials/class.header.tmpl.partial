@@ -1,6 +1,6 @@
 {{!Licensed to the .NET Foundation under one or more agreements. The .NET Foundation licenses this file to you under the MIT license.}}
 
-<h1 id="{{id}}" data-uid="{{uid}}" class="text-break">
+<h1 id="{{id}}" data-uid="{{uid}}" class="text-break"{{#pickerAppliesToData}} data-applies-to="{{pickerAppliesToData}}"{{/pickerAppliesToData}}>
   {{! dir="auto" lays the name out by its first character, e.g. `Calculator()` stays left-to-right in a right-to-left page }}
   <span dir="auto">{{>partials/title}}</span>
   {{#sourceurl}}<a class="header-action link-secondary" title="{{__global.viewSource}}" href="{{sourceurl}}"><i class="bi bi-code-slash"></i></a>{{/sourceurl}}
@@ -11,4 +11,20 @@
   {{#assemblies.0}}<dl><dt>{{__global.assembly}}</dt><dd>{{#assembliesText}}{{.}}{{/assembliesText}}{{^assembliesText}}{{assemblies.0}}.dll{{/assembliesText}}</dd></dl>{{/assemblies.0}}{{#showAppliesTo}}<dl><dt>{{__global.appliesTo}}</dt><dd>{{>partials/appliesTo}}</dd></dl>{{/showAppliesTo}}
 </div>
 
+{{#variantViews.0}}
+<div class="api-contents">
+<div class="api-content" data-applies-to="{{primaryAppliesToData}}">
+{{/variantViews.0}}
 {{>partials/class.content}}
+{{#variantViews.0}}
+</div>
+{{/variantViews.0}}
+{{#variantViews}}
+<div class="api-content" data-applies-to="{{appliesToData}}" hidden>
+{{>partials/class.content}}
+</div>
+{{/variantViews}}
+{{#variantViews.0}}
+</div>
+{{/variantViews.0}}
+{{>partials/apiVariants}}
