@@ -30,8 +30,15 @@ export async function renderNavbar(): Promise<NavItem[]> {
   }
 
   const { iconLinks } = await options()
-  const [navItems, choices] = await Promise.all([loadNavItems(), loadChoices()])
+  const navItems = await loadNavItems()
   const activeItem = findActiveItem(navItems)
+
+  // The picker needs the table of contents: the navbar does not wait for it, and shows the picker once it is there.
+  let choices: Awaited<ReturnType<typeof loadChoices>> = { frameworks: [] }
+  loadChoices().then(loaded => {
+    choices = loaded
+    return loaded.frameworks.length > 0 ? renderCore() : undefined
+  }).catch(console.error)
 
   const menuItem = item => {
     const current = (item === activeItem ? 'page' : false)
@@ -116,7 +123,7 @@ export async function renderInThisArticle() {
 }
 
 /**
- * Re-renders the outline, e.g. after moniker sections have been hidden so that
+ * Re-renders the outline, e.g. after moniker sections have been hidden, or another framework picked, so that
  * it reflects the content that is visible.
  */
 export function renderOutline() {
