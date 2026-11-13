@@ -721,6 +721,8 @@ Favicon file's path from output root. Will show DocFX's favicon if not specified
 
 Indicate whether to show the search box on the top of page.
 
+The search index leaves out an element with a `data-search-ignore` attribute, and everything in it, such as raw HTML in markdown that repeats what the page says elsewhere: `<div data-search-ignore>...</div>`.
+
 ### `_enableApiImplementingTypes`
 
 Indicate whether the page of an interface lists the types that implement it, under "Derived", as the page of a class lists the classes derived from it. Off by default.

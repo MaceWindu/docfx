@@ -52,7 +52,7 @@ async function init() {
         monikerSectionsHidden = hidden
       }),
       highlight(),
-      initAppliesTo()
+      initAppliesTo(renderOutline)
     ])
 
     // The outline should reflect the content that is visible after moniker filtering
