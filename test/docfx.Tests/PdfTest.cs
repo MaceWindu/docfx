@@ -287,6 +287,55 @@ public class PdfTest : TestBase
     }
 
     [Fact]
+    public async Task HeadingsTocOfAPdfOfOneFrameworkLeavesOutTheHeadingsOfTheMembersItLeavesOut()
+    {
+        var directory = GetRandomFolder();
+        var configPath = CreateFile("docfx.json",
+            """
+            {
+                "build": {
+                    "content": [{ "files": [ "*.md", "toc.yml" ] }],
+                    "template": ["default", "modern"],
+                    "dest": "_site"
+                }
+            }
+            """, directory);
+        CreateFile("toc.yml",
+            """
+            pdf: true
+            pdfFramework: net462
+            pdfTocPage: true
+            pdfTocSource: headings
+            items:
+            - name: Members
+              href: members.md
+              appliesTo: [ { frameworks: [ net8.0, net462 ] } ]
+            """, directory);
+        // members as an API page marks them
+        CreateFile("members.md",
+            """
+            # Members
+
+            <h3 id="only-net8" data-applies-to="net8.0">OnlyNet8Member</h3>
+
+            Only net8 member body
+
+            <h3 id="everywhere" data-applies-to="net8.0 net462">EverywhereMember</h3>
+
+            Everywhere member body
+            """, directory);
+
+        await Docset.Build(configPath);
+        await Docset.Pdf(configPath);
+
+        using var pdf = PdfDocument.Open(Path.Combine(directory, "_site", "toc.pdf"));
+        var toc = pdf.GetPage(1).Text;
+        Assert.Contains("EverywhereMember", toc);
+        Assert.DoesNotContain("OnlyNet8Member", toc);
+        Assert.DoesNotContain("Only net8 member body", string.Concat(pdf.GetPages().Select(page => page.Text)));
+    }
+
+    [Fact]
     public async Task HeadingsTocListsTheHeadingsOfThePage()
     {
         var directory = GetRandomFolder();
