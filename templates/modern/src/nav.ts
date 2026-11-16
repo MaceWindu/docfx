@@ -7,7 +7,7 @@ import { until } from 'lit-html/directives/until.js'
 import { breakWordLit, meta, isExternalHref, loc, options, isCursiveScript } from './helper'
 import { localeSelector, monikerSelector, versionSelector } from './selector'
 import { themePicker } from './theme'
-import { appliesToPicker, distinguishCopies, loadChoices, onSelectionChange } from './appliesTo'
+import { appliesToPicker, distinguishCopies, isHiddenBySelection, loadChoices, onSelectionChange } from './appliesTo'
 import { TocNode } from './toc'
 
 export type NavItem = {
@@ -157,8 +157,9 @@ async function renderAnchors() {
 
 function inThisArticle(): TemplateResult {
   const headings = Array.from(document.querySelectorAll<HTMLHeadingElement>('article h2, article h3'))
-    // the content of an API for other frameworks is hidden until picked, and has headings of its own
-    .filter(h => !h.closest('[hidden]'))
+    // the content of an API for other frameworks is hidden until picked, and has headings of its own; a tab not picked
+    // is listed, as it is without the picker
+    .filter(h => !isHiddenBySelection(h))
     // Headings inside moniker sections that are hidden don't lead to visible content
     .filter(h => h.closest<HTMLElement>('div[data-moniker]')?.style.display !== 'none')
 
