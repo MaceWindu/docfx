@@ -93,7 +93,7 @@ Controls the source for the PDF Table of Contents. Possible values:
 - `toc` (default): Generates TOC from the `toc.yml` structure.
 - `headings`: Generates TOC from headings (h1, h2, h3, etc.) extracted from document content.
 
-When set to `headings`, the TOC reflects the actual heading structure within each document rather than the navigation defined in `toc.yml`. This is useful for single-document or small documentation sets where you want the PDF TOC to show the internal sections of each document. Only headings the PDF prints are listed: the headings of a tab that is not selected are listed with the `modern` template, which prints every tab, and left out with the `default` template, which prints only the selected tab.
+When set to `headings`, the TOC reflects the actual heading structure within each document rather than the navigation defined in `toc.yml`. This is useful for single-document or small documentation sets where you want the PDF TOC to show the internal sections of each document. Only headings the PDF prints are listed: not those of content hidden for another framework, nor of what a PDF of one framework leaves out. The headings of a tab that is not selected are listed with the `modern` template, which prints every tab, and left out with the `default` template, which prints only the selected tab.
 
 ```yaml
 pdf: true
