@@ -17,8 +17,10 @@ internal class SetDerivedClass : IResolverPipeline
     public void Run(MetadataModel yaml, ResolverContext context)
     {
         // One instance serves every run of the process (`YamlMetadataResolver` keeps its steps in a static list), and
-        // each run is one metadata item: the types derived in another item, or in an earlier run, are not listed.
+        // each run is one metadata item: the types derived in another item, or in an earlier run, are not listed, nor
+        // are the frameworks an earlier run recorded for the same classes, which would hide where they differ.
         _derivedClassMapping.Clear();
+        _derivedClassFrameworks.Clear();
 
         if (yaml.Members is { Count: > 0 })
         {
