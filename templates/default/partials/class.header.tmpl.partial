@@ -19,7 +19,7 @@
 <div class="derivedClasses">
   <h5>{{__global.derived}}</h5>
   {{#derivedClasses}}
-  <div>{{{specName.0.value}}}</div>
+  <div>{{{specName.0.value}}}{{#showAppliesToBadge}}<span class="applies-to">{{>partials/appliesTo}}</span>{{/showAppliesToBadge}}</div>
   {{/derivedClasses}}
 </div>
 {{/showImplementingTypes}}
@@ -28,7 +28,7 @@
   <h5>{{__global.implements}}</h5>
 {{/implements.0}}
 {{#implements}}
-  <div>{{{specName.0.value}}}</div>
+  <div>{{{specName.0.value}}}{{#showAppliesToBadge}}<span class="applies-to">{{>partials/appliesTo}}</span>{{/showAppliesToBadge}}</div>
 {{/implements}}
 {{#implements.0}}
 </div>
