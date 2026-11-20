@@ -189,11 +189,12 @@ static class PdfBuilder
         JsonNode? parsed;
         try
         {
-            parsed = JsonNode.Parse(json);
+            // A key twice, which a table of contents written by hand can have, would otherwise throw when it is read.
+            parsed = JsonNode.Parse(json, documentOptions: new() { AllowDuplicateProperties = false });
         }
         catch (JsonException ex)
         {
-            Logger.LogError($"Table of contents '{path}' is not JSON, so whether it has a PDF is not known, and none is printed of it: {ex.Message}");
+            Logger.LogError($"Table of contents '{path}' cannot be read as JSON, so whether it has a PDF is not known, and none is printed of it: {ex.Message}");
             return null;
         }
 
@@ -645,7 +646,7 @@ static class PdfBuilder
                 await outlineContext.AddInitScriptAsync(script);
                 if (timeout is not null)
                 {
-                    outlineContext.SetDefaultTimeout(int.Parse(timeout));
+                    outlineContext.SetDefaultTimeout(timeout.Value);
                 }
                 outlineContexts[toc] = (outlineContext, new());
             }
@@ -789,6 +790,8 @@ static class PdfBuilder
             var headings = new List<HeadingInfo>();
             string[] leftOut = [];
             var timedOut = false;
+            // whether a page that timed out loading still answers what it is asked
+            var responsive = true;
 
             try
             {
@@ -881,7 +884,8 @@ static class PdfBuilder
                 if (own.Context is not null && !IsTocPage(url) && !IsCoverPage(url, outputFolder, outline.pdfCoverPage)
                     && checkedPages.TryAdd((outline, pagePath), true))
                 {
-                    var state = await page.EvaluateAsync<string>(PrintSelectionStateScript);
+                    // a page that does not answer is left out, with a warning of its own
+                    var state = await Ask(() => page.EvaluateAsync<string>(PrintSelectionStateScript)) ?? "";
                     var problem = GetPrintSelectionProblem(state, timedOut);
                     // a hand-written page, which has no template, applies nothing, nor is it expected to
                     var built = builtPages.Contains(Uri.UnescapeDataString(pagePath));
@@ -913,7 +917,7 @@ static class PdfBuilder
                 // to a page the PDF leaves out does.
                 if (own.Context is not null && !IsTocPage(url) && !IsCoverPage(url, outputFolder, outline.pdfCoverPage))
                 {
-                    leftOut = await page.EvaluateAsync<string[]>(LeftOutIdsScript);
+                    leftOut = await Ask(() => page.EvaluateAsync<string[]>(LeftOutIdsScript)) ?? [];
                 }
 
                 // Extract headings from the page if needed
@@ -937,13 +941,22 @@ static class PdfBuilder
             }
             finally
             {
-                pool.Add(page);
+                if (responsive)
+                {
+                    pool.Add(page);
+                }
+                else
+                {
+                    // asked anything more, it would not answer either, so it is not reused
+                    Interlocked.Decrement(ref openPages);
+                    Observe(page.CloseAsync());
+                }
                 pageLimiter.Release();
             }
 
             // After a page timed out loading, what it is asked next is given up on after the timeout too: Playwright
-            // waits for the result of a script and the PDF of a page without a timeout, and a page whose own script
-            // keeps it busy would hold the PDF up for good. Given up on once, it is asked nothing more.
+            // waits for a script tag, the result of a script and the PDF of a page without a timeout, and a page
+            // whose own script keeps it busy would hold the PDF up for good. Given up on once, it is asked nothing more.
             async Task<T?> Ask<T>(Func<Task<T>> call) where T : class
             {
                 if (!timedOut)
