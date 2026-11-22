@@ -102,12 +102,12 @@
 {{#inheritedMembers}}
   <div>
   {{#definition}}
-    <xref uid="{{definition}}" text="{{nameWithType.0.value}}" alt="{{fullName.0.value}}"/>
+    <xref uid="{{definition}}" text="{{nameWithType.0.value}}" alt="{{fullName.0.value}}"/>{{#showAppliesToBadge}} <span class="applies-to ms-2 text-body-secondary">{{>partials/appliesTo}}</span>{{/showAppliesToBadge}}
   {{/definition}}
   {{^definition}}
-    <xref uid="{{uid}}" text="{{nameWithType.0.value}}" alt="{{fullName.0.value}}"/>
+    <xref uid="{{uid}}" text="{{nameWithType.0.value}}" alt="{{fullName.0.value}}"/>{{#showAppliesToBadge}} <span class="applies-to ms-2 text-body-secondary">{{>partials/appliesTo}}</span>{{/showAppliesToBadge}}
   {{/definition}}
-  {{#showAppliesToBadge}}<span class="applies-to ms-2 text-body-secondary">{{>partials/appliesTo}}</span>{{/showAppliesToBadge}}</div>
+  </div>
 {{/inheritedMembers}}
 {{#inheritedMembers.0}}
 </dl>
@@ -121,10 +121,10 @@
 {{#extensionMethods}}
 <div>
   {{#definition}}
-    <xref uid="{{definition}}" altProperty="fullName" displayProperty="nameWithType"/>
+    <xref uid="{{definition}}" altProperty="fullName" displayProperty="nameWithType"/>{{#showAppliesToBadge}} <span class="applies-to ms-2 text-body-secondary">{{>partials/appliesTo}}</span>{{/showAppliesToBadge}}
   {{/definition}}
   {{^definition}}
-    <xref uid="{{uid}}" altProperty="fullName" displayProperty="nameWithType"/>
+    <xref uid="{{uid}}" altProperty="fullName" displayProperty="nameWithType"/>{{#showAppliesToBadge}} <span class="applies-to ms-2 text-body-secondary">{{>partials/appliesTo}}</span>{{/showAppliesToBadge}}
   {{/definition}}
 </div>
 {{/extensionMethods}}

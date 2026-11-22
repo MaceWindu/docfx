@@ -24,13 +24,17 @@ internal partial class SymbolVisitorAdapter : SymbolVisitor<MetadataItem>
     private readonly ExtractMetadataConfig _config;
     private readonly SymbolFilter _filter;
 
-    public SymbolVisitorAdapter(Compilation compilation, YamlModelGenerator generator, ExtractMetadataConfig config, SymbolFilter filter, IMethodSymbol[] extensionMethods)
+    // only the merge of target frameworks reads what an interface extends
+    private readonly bool _recordBaseInterfaces;
+
+    public SymbolVisitorAdapter(Compilation compilation, YamlModelGenerator generator, ExtractMetadataConfig config, SymbolFilter filter, IMethodSymbol[] extensionMethods, bool recordBaseInterfaces = false)
     {
         _compilation = compilation;
         _generator = generator;
         _filter = filter;
         _config = config;
         _extensionMethods = extensionMethods?.Where(_filter.IncludeApi).ToArray() ?? [];
+        _recordBaseInterfaces = recordBaseInterfaces;
     }
 
     public override MetadataItem DefaultVisit(ISymbol symbol)
@@ -602,6 +606,16 @@ internal partial class SymbolVisitorAdapter : SymbolVisitor<MetadataItem>
             for (int i = 0; i < symbol.AllInterfaces.Length; i++)
             {
                 AddInheritedMembers(symbol, symbol.AllInterfaces[i], dict, typeParameterNames);
+            }
+
+            // Named as `Implements` names them, but referenced by nothing: only a framework where the type is a
+            // class lists them, which references them itself.
+            if (_recordBaseInterfaces)
+            {
+                var unreferenced = new Dictionary<string, ReferenceItem>();
+                item.BaseInterfaces = (from t in symbol.AllInterfaces
+                                       where _filter.IncludeApi(t)
+                                       select _generator.AddSpecReference(t, typeParameterNames, null, unreferenced, _filter)).ToList();
             }
         }
         if (dict != null)
