@@ -2,7 +2,7 @@
 
 <h1 id="{{id}}" data-uid="{{uid}}" class="text-break"{{#appliesToData}} data-applies-to="{{appliesToData}}"{{/appliesToData}}>
   {{! dir="auto" lays the name out by its first character, e.g. `Calculator()` stays left-to-right in a right-to-left page }}
-  <span dir="auto">{{>partials/title}}</span>
+  {{^titleDiffers}}<span dir="auto">{{>partials/title}}</span>{{/titleDiffers}}{{#titleDiffers}}<span class="api-contents"><span class="api-content" dir="auto" data-applies-to="{{primaryAppliesToData}}">{{>partials/title}}</span>{{#variantViews}}<span class="api-content" dir="auto" data-applies-to="{{appliesToData}}" data-search-ignore hidden>{{>partials/title}}</span>{{/variantViews}}</span>{{/titleDiffers}}
   {{#sourceurl}}<a class="header-action link-secondary" title="{{__global.viewSource}}" href="{{sourceurl}}"><i class="bi bi-code-slash"></i></a>{{/sourceurl}}
 </h1>
 
