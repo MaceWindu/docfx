@@ -3,6 +3,7 @@
 
 import { html, TemplateResult } from 'lit-html'
 import { isExternalHref, isSameURL, loc, meta } from './helper'
+import { monikerPickedEvent, parseMonikers, pickMoniker } from './selector'
 
 /**
  * What an API is documented for: a target framework, and the value of the entry's axis, such as an EF Core
@@ -304,9 +305,42 @@ export function sortFrameworks(frameworks: string[]): string[] {
 
 /**
  * The axis of a part of the docs, as `docfx metadata` writes it to the root of its table of contents and to each of
- * its entries, which a table of contents that includes it keeps.
+ * its entries, which a table of contents that includes it keeps. A value can stand for a moniker of the sections of
+ * conceptual pages (`::: moniker range`), which the value then picks, and which picks it.
  */
-export type Axis = { name: string, values: { id: string, label: string }[] }
+export type Axis = { name: string, values: { id: string, label: string, moniker?: string }[] }
+
+/** The value of an axis that stands for a moniker, and the key the value is kept under. */
+export type MonikerValue = { key: string, id: string }
+
+/** The values of `axes` that stand for `moniker`, one per key at most: the first axis of that key decides. */
+export function valuesOfMoniker(axes: Axis[], moniker: string): MonikerValue[] {
+  const values = new Map<string, string>()
+  for (const axis of axes) {
+    const key = axisKey(axis)
+    const value = axis.values.find(v => v.moniker === moniker)
+    if (value && !values.has(key)) {
+      values.set(key, value.id)
+    }
+  }
+  return [...values].map(([key, id]) => ({ key, id }))
+}
+
+/**
+ * Whether the picker of `axes` stands for every one of the monikers of a page, which leaves nothing to the moniker
+ * selector there: its sections show for the value picked.
+ */
+export function standsForMonikers(axes: Axis[], monikers: string[]): boolean {
+  return monikers.length > 0 && monikers.every(m => valuesOfMoniker(axes, m).length > 0)
+}
+
+/** Picks the moniker an axis value stands for, if any: the sections of the page then show for the value too. */
+function pickMonikerOf(axis: Axis | undefined, id: string | undefined) {
+  const moniker = axis?.values.find(v => v.id === id)?.moniker
+  if (moniker) {
+    pickMoniker(moniker)
+  }
+}
 
 /** An entry of the table of contents, with what the picker reads from it. */
 export type TocEntry = { name?: string, href?: string, appliesTo?: AppliesToGroup[], axis?: Axis, type?: string, items?: TocEntry[] }
@@ -456,8 +490,11 @@ export function keepLinkSelection(choices: Choices) {
   const axes = [choices.axis, ...(choices.axes || [])].filter(a => a)
   for (const key of new Set(axes.map(axisKey))) {
     const value = query.get(key)
-    if (value && axes.some(a => axisKey(a) === key && a.values.some(v => v.id === value))) {
+    const axis = value ? axes.find(a => axisKey(a) === key && a.values.some(v => v.id === value)) : undefined
+    if (axis) {
       keepPick(key, value)
+      // and the moniker it stands for, as a pick in the dropdown does
+      pickMonikerOf(axis, value)
     }
   }
 }
@@ -756,6 +793,15 @@ export async function initAppliesTo(onApplied: () => void = () => { }) {
     }
   })
   onSelectionChange(apply)
+  // A moniker the reader picks in the moniker selector picks the value that stands for it, on every axis that has one:
+  // the pick is one of the reader, as theirs in the picker is. Their "All" has no moniker, and leaves the moniker as it is.
+  document.addEventListener(monikerPickedEvent, (e: Event) => {
+    const moniker = (e as CustomEvent<string>).detail
+    const axes = [choices.axis, ...(choices.axes || [])].filter(a => a)
+    for (const { key, id } of valuesOfMoniker(axes, moniker)) {
+      select(key, id)
+    }
+  })
   // A page the browser kept for its back button, or open in another tab, shows what was picked when it was last
   // shown; the reader may have picked something else since, on another page. A choice in its address still wins, so a
   // link shows what it names also where `localStorage` is null (a browser where reading it throws stops the scripts).
@@ -849,12 +895,17 @@ function withoutCopySuffix(id: string, index: number): string {
   return id
 }
 
+/** Whether the navbar shows the picker: it is on, and the table of contents applies to a framework. */
+export function appliesToPickerShown(choices: Choices): boolean {
+  return isPickerEnabled() && choices.frameworks.length > 0
+}
+
 /**
  * The dropdowns of the navbar, one for the axis of this part of the docs, if it has one, and one for frameworks.
  * Nothing when the picker is off or the table of contents applies to no framework.
  */
 export function appliesToPicker(choices: Choices): TemplateResult {
-  if (!isPickerEnabled() || choices.frameworks.length === 0) {
+  if (!appliesToPickerShown(choices)) {
     return null
   }
   const names = frameworkNames()
@@ -866,13 +917,20 @@ export function appliesToPicker(choices: Choices): TemplateResult {
       <button type='button' title='${title}' aria-label='${name}' class='btn border-0 dropdown-toggle' data-bs-toggle='dropdown' aria-expanded='false'>${current}</button>
       <ul class='dropdown-menu dropdown-menu-end'>
         ${items.map(i => html`<li><a class='dropdown-item ${i.id === selected ? 'active' : ''}' aria-current=${i.id === selected ? 'true' : 'false'} href='#'
-          @click=${(e: Event) => { e.preventDefault(); select(key, i.id) }}>${i.label}</a></li>`)}
+          @click=${(e: Event) => { e.preventDefault(); pick(key, i.id) }}>${i.label}</a></li>`)}
       </ul>
     </div>`
 
   // "Framework: .NET 8", by a token, as the colon is written differently in some languages
   const label = (name: string, value: string) => loc('appliesToPickerLabel', { name, value })
   const axis = choices.axis
+  // A value that stands for a moniker picks it too; "All" leaves the moniker as it is, as the moniker selector has none.
+  const pick = (key: string, id: string | undefined) => {
+    select(key, id)
+    if (axis && key === choices.key) {
+      pickMonikerOf(axis, id)
+    }
+  }
   const value = axis?.values.find(v => v.id === selection.value)?.label
   const axisDropdown = axis
     ? dropdown(choices.key, axis.name, label(axis.name, value || loc('appliesToAll')),
@@ -1377,12 +1435,15 @@ declare global {
      * not have the value, whose own values may have the same ids. `applied` is set once the page shows it, which
      * `docfx pdf` reads to warn about the pages of a template that does not; `error`, when the page could not.
      * `parts` are what the parts of the docs of the PDF are built for, as pages write units, and `pageParts` the part
-     * of each page by its index, when there are several.
+     * of each page by its index, when there are several. `monikers` are the monikers the value stands for, and
+     * `axisMonikers` those of all the values of its axes, by which the PDF leaves out moniker sections.
      */
     docfxAppliesTo?: {
       framework?: string
       value?: string
       axisValues?: string[]
+      monikers?: string[]
+      axisMonikers?: string[]
       otherAxisPages?: string[]
       parts?: string[][]
       pageParts?: Record<string, number>
@@ -1390,6 +1451,20 @@ declare global {
       error?: string
     }
   }
+}
+
+/**
+ * In a PDF of one axis value, leaves out the moniker sections (`::: moniker range`) of the monikers of the value's axis
+ * other than the value's own, `monikers`: on the site the value picks its moniker, which hides them. A section of none
+ * of the axis's monikers, `axisMonikers`, or without monikers, says nothing about the value and is printed.
+ */
+export function leaveOutMonikerSections(monikers: string[], axisMonikers: string[]) {
+  document.querySelectorAll<HTMLElement>('article div[data-moniker]').forEach(section => {
+    const names = parseMonikers(section.dataset.moniker ?? '')
+    if (names.some(m => axisMonikers.includes(m)) && !names.some(m => monikers.includes(m))) {
+      leaveOut(section)
+    }
+  })
 }
 
 /** In a PDF of one framework or axis value, shows the pages for it. */
@@ -1414,6 +1489,9 @@ export function applyPrintSelection() {
       axisValues: otherAxis ? undefined : selection.axisValues || undefined,
       part: part ? parseUnits(part.join(' ')) : pageUnits()
     }, undefined, true)
+    if (!otherAxis && selection.monikers?.length > 0) {
+      leaveOutMonikerSections(selection.monikers, selection.axisMonikers || selection.monikers)
+    }
     selection.applied = true
   } catch (e) {
     // The page is printed as far as the selection was applied, and `docfx pdf` says why, rather than wait for a page

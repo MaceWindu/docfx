@@ -12,14 +12,14 @@ namespace Docfx.Dotnet;
 /// A resolved <see cref="MetadataAxisConfig"/>. Together with the target framework, its value names the
 /// unit an API is documented for, written <c>value:framework</c>, e.g. <c>ef9:net8.0</c>.
 /// </summary>
-internal sealed class TargetFrameworkAxis
+internal sealed partial class TargetFrameworkAxis
 {
     private const char Separator = ':';
 
-    private readonly List<(string Id, string Label, GlobMatcher[] Files)> _values;
+    private readonly List<(string Id, string Label, GlobMatcher[] Files, string? Moniker)> _values;
     private readonly string[] _bases;
 
-    private TargetFrameworkAxis(string name, List<(string, string, GlobMatcher[])> values, string defaultValue, string[] bases)
+    private TargetFrameworkAxis(string name, List<(string, string, GlobMatcher[], string?)> values, string defaultValue, string[] bases)
     {
         Name = name;
         _values = values;
@@ -59,7 +59,7 @@ internal sealed class TargetFrameworkAxis
             return Invalid("An axis needs a 'name' and at least one value.");
         }
 
-        var values = new List<(string, string, GlobMatcher[])>();
+        var values = new List<(string, string, GlobMatcher[], string?)>();
         foreach (var value in axis.Values)
         {
             // Pages list units separated by spaces, e.g. `data-applies-to="ef9:net8.0 ef9:netstandard2.0"`.
@@ -77,7 +77,19 @@ internal sealed class TargetFrameworkAxis
                     : $"Axis '{axis.Name}' has the values '{same}' and '{value.Id}', which differ only in case.");
             }
 
-            values.Add((value.Id, value.Label ?? value.Id, value.Files.Select(f => new GlobMatcher(f)).ToArray()));
+            // A moniker as the moniker selector of the modern template lists it, which a section names in its range; one
+            // value per moniker, which picking the moniker picks.
+            var moniker = string.IsNullOrEmpty(value.Moniker) ? null : value.Moniker;
+            if (moniker is not null && !MonikerName().IsMatch(moniker))
+            {
+                return Invalid($"The moniker '{moniker}' of value '{value.Id}' of axis '{axis.Name}' is not a moniker name: only letters, digits, '.', '_' and '-'.");
+            }
+            if (moniker is not null && values.FirstOrDefault(v => v.Item4 == moniker).Item1 is { } other)
+            {
+                return Invalid($"The values '{other}' and '{value.Id}' of axis '{axis.Name}' have the same moniker '{moniker}'.");
+            }
+
+            values.Add((value.Id, value.Label ?? value.Id, value.Files.Select(f => new GlobMatcher(f)).ToArray(), moniker));
         }
 
         // named in any case, as the values are told apart
@@ -108,7 +120,7 @@ internal sealed class TargetFrameworkAxis
             .Where(relative => !relative.StartsWith("../", StringComparison.Ordinal) && !Path.IsPathRooted(relative))
             .ToList();
 
-        foreach (var (id, _, files) in _values)
+        foreach (var (id, _, files, _) in _values)
         {
             if (relatives.Any(relative => files.Any(f => f.Match(relative))))
             {
@@ -123,13 +135,25 @@ internal sealed class TargetFrameworkAxis
 
     /// <summary>
     /// The axis as written to the root of the API table of contents: pages carry only the ids and labels of
-    /// its values, and a picker needs its name and the order of its values too.
+    /// its values, and a picker needs its name and the order of its values too, and the moniker each stands for.
     /// </summary>
     public Dictionary<string, object> ToTocMetadata() => new()
     {
         ["name"] = Name,
-        ["values"] = _values.Select(v => new Dictionary<string, object> { ["id"] = v.Id, ["label"] = v.Label }).ToList(),
+        ["values"] = _values.Select(v =>
+        {
+            var value = new Dictionary<string, object> { ["id"] = v.Id, ["label"] = v.Label };
+            if (v.Moniker is not null)
+            {
+                value["moniker"] = v.Moniker;
+            }
+            return value;
+        }).ToList(),
     };
+
+    // The names the moniker selector of the modern template lists, as `parseMonikerNames` reads a range.
+    [System.Text.RegularExpressions.GeneratedRegex("^[A-Za-z0-9._-]+$")]
+    private static partial System.Text.RegularExpressions.Regex MonikerName();
 
     public int IndexOf(string? id) => _values.FindIndex(v => v.Id == id);
 

@@ -351,6 +351,61 @@ public class PdfTest : TestBase
     }
 
     [Fact]
+    public async Task APdfOfAValueThatStandsForAMonikerPrintsTheSectionsOfThatMoniker()
+    {
+        var directory = GetRandomFolder();
+        var configPath = CreateFile("docfx.json",
+            """
+            {
+                "build": {
+                    "content": [{ "files": [ "*.md", "toc.yml" ] }],
+                    "template": ["default", "modern"],
+                    "dest": "_site"
+                }
+            }
+            """, directory);
+        // the axis as `docfx metadata` writes it, whose values stand for the monikers of the guide's sections
+        CreateFile("toc.yml",
+            """
+            pdf: true
+            pdfAxisValue: ef9
+            axis: { name: EF Core, values: [ { id: ef3, label: EF Core 3.1, moniker: ef-3 }, { id: ef9, label: EF Core 9, moniker: ef-9 } ] }
+            items:
+            - name: Guide
+              href: guide.md
+            """, directory);
+        CreateFile("guide.md",
+            """
+            # Guide
+
+            For every version.
+
+            ::: moniker range="ef-3"
+            Only for three.
+            ::: moniker-end
+
+            ::: moniker range="ef-9"
+            Only for nine.
+            ::: moniker-end
+
+            ::: moniker range="net-5.0"
+            For another moniker.
+            ::: moniker-end
+            """, directory);
+
+        await Docset.Build(configPath);
+        await Docset.Pdf(configPath);
+
+        using var pdf = PdfDocument.Open(Path.Combine(directory, "_site", "toc.pdf"));
+        var text = string.Concat(pdf.GetPages().Select(page => page.Text));
+        Assert.Contains("For every version.", text);
+        Assert.Contains("Only for nine.", text);
+        // a moniker of no value of the axis says nothing about the value
+        Assert.Contains("For another moniker.", text);
+        Assert.DoesNotContain("Only for three.", text);
+    }
+
+    [Fact]
     public async Task TheModernTemplatePrintsAPageForTheFrameworkOfItsPdf()
     {
         var directory = GetRandomFolder();

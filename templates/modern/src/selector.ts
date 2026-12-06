@@ -181,6 +181,9 @@ function fetchManifest(url: string): Promise<SiteEntry[]> {
 
 const monikerStorageKey = 'moniker'
 
+/** The event the moniker selector sends with the moniker in `detail` when the reader picks one. */
+export const monikerPickedEvent = 'docfx:monikerpicked'
+
 /**
  * Gets the monikers of the current page from moniker sections (`div[data-moniker]`).
  */
@@ -296,7 +299,29 @@ export async function monikerSelector(): Promise<TemplateResult | string> {
 
     localStorage.setItem(monikerStorageKey, moniker)
     applyMonikerSelection(moniker)
+    // e.g. for the framework or axis value picker of API pages, to pick what the moniker stands for
+    document.dispatchEvent(new CustomEvent(monikerPickedEvent, { detail: moniker }))
   }
+}
+
+/**
+ * The names of the monikers of the current page, as the moniker selector lists them.
+ */
+export function pageMonikerNames(): string[] {
+  return parseMonikerNames(pageMonikers().join(' '))
+}
+
+/**
+ * Picks a moniker as the moniker selector does, e.g. for another picker that stands for it: keeps it for the pages
+ * the reader goes to next and shows the moniker sections of the page that apply to it.
+ */
+export function pickMoniker(moniker: string) {
+  try {
+    localStorage.setItem(monikerStorageKey, moniker)
+  } catch {
+    // shown for this page all the same
+  }
+  applyMonikerSelection(moniker)
 }
 
 /**
@@ -308,6 +333,7 @@ export async function monikerSelector(): Promise<TemplateResult | string> {
  * is disabled, and is skipped when generating PDF.
  */
 export async function applyMonikerFilter(): Promise<boolean> {
+  // a PDF of one axis value leaves out the sections its moniker does not apply to itself, see `applyPrintSelection`
   if (navigator.userAgent.indexOf('docfx/pdf') >= 0) {
     return false
   }

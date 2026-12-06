@@ -5,9 +5,9 @@ import AnchorJs from 'anchor-js'
 import { render, html, TemplateResult } from 'lit-html'
 import { until } from 'lit-html/directives/until.js'
 import { breakWordLit, meta, isExternalHref, loc, options, isCursiveScript } from './helper'
-import { localeSelector, monikerSelector, versionSelector } from './selector'
+import { localeSelector, monikerSelector, pageMonikerNames, versionSelector } from './selector'
 import { themePicker } from './theme'
-import { Toc, TocEntry, addHeadingAnchors, appliesToPicker, isHiddenBySelection, isNavEntryShown, loadChoices, onSelectionChange } from './appliesTo'
+import { Toc, TocEntry, addHeadingAnchors, appliesToPicker, appliesToPickerShown, isHiddenBySelection, isNavEntryShown, loadChoices, onSelectionChange, standsForMonikers } from './appliesTo'
 import { TocNode } from './toc'
 
 export type NavItem = {
@@ -76,6 +76,11 @@ export async function renderNavbar(): Promise<NavItem[]> {
   const locale = localeSelector().catch(() => '')
   const moniker = monikerSelector().catch(() => '')
 
+  // Where the values of the picker's axes stand for every moniker of the page, the picker shows the sections of the
+  // value picked, and the moniker selector would be a second dropdown for the same choice.
+  const monikersPicked = () => appliesToPickerShown(choices) &&
+    standsForMonikers([choices.axis, ...(choices.axes || [])].filter(a => a), pageMonikerNames())
+
   async function renderCore() {
     const icons = html`
       <form class="icons">
@@ -83,7 +88,7 @@ export async function renderNavbar(): Promise<NavItem[]> {
         ${appliesToPicker(choices)}
         ${until(version, '')}
         ${until(locale, '')}
-        ${until(moniker, '')}
+        ${monikersPicked() ? '' : until(moniker, '')}
         ${await themePicker(renderCore)}
       </form>`
 
