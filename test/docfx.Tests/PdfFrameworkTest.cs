@@ -264,6 +264,18 @@ public class PdfFrameworkTest
         Assert.Contains("'EF Core', 'Driver'", warning.Message);
     }
 
+    [Fact]
+    public void ThePagesOfAPdfOfAValueThatStandsForAMonikerAreToldTheMonikersOfItsAxis()
+    {
+        // EF Core 8 stands for the moniker `ef-8`, EF Core 3.1 for `ef-3`; the drivers for none
+        var toc = TwoAxesToc.Replace("""{ "id": "ef3" }, { "id": "ef8" }""", """{ "id": "ef3", "moniker": "ef-3" }, { "id": "ef8", "moniker": "ef-8" }""");
+
+        Assert.Contains("\"axisValues\":[\"ef3\",\"ef8\"],\"monikers\":[\"ef-8\"],\"axisMonikers\":[\"ef-3\",\"ef-8\"],",
+            PdfBuilder.GetAppliesToScript(JsonSerializer.Deserialize<PdfBuilder.Outline>(toc.Replace("{value}", "ef8"))));
+        // a value that stands for no moniker leaves the moniker sections as they are
+        Assert.DoesNotContain("monikers", PdfBuilder.GetAppliesToScript(JsonSerializer.Deserialize<PdfBuilder.Outline>(toc.Replace("{value}", "d1"))));
+    }
+
     private static PdfBuilder.Outline TwoAxes(string value) =>
         JsonSerializer.Deserialize<PdfBuilder.Outline>(TwoAxesToc.Replace("{value}", value));
 

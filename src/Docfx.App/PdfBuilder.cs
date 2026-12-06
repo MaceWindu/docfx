@@ -124,6 +124,9 @@ static class PdfBuilder
     internal class AxisValue
     {
         public string? id { get; init; }
+
+        /// <summary>The moniker of the moniker sections of conceptual pages the value stands for.</summary>
+        public string? moniker { get; init; }
     }
 
     /// <summary>
@@ -562,6 +565,11 @@ static class PdfBuilder
         var axes = Descendants(outline).Prepend(outline).Select(node => node.axis).OfType<Axis>().ToList();
         var axisValues = value is null || axes.Count == 0 ? null
             : axes.Where(axis => HasValue(axis, value)).SelectMany(axis => axis.values!).Select(v => v.id).Distinct().ToArray();
+        // The monikers the value stands for, and those of all the values of its axes: the pages leave out the moniker
+        // sections of the axes' other monikers, which picking the value on the site hides.
+        var valuesOfAxes = value is null ? [] : axes.Where(axis => HasValue(axis, value)).SelectMany(axis => axis.values!).ToList();
+        var monikers = valuesOfAxes.Where(v => v.id == value).Select(v => v.moniker).OfType<string>().Where(m => m.Length > 0).Distinct().ToArray();
+        var axisMonikers = valuesOfAxes.Select(v => v.moniker).OfType<string>().Where(m => m.Length > 0).Distinct().ToArray();
         var otherAxisPages = value is null || axes.Count == 0 ? null
             : PagesWithAxis(outline, outline.axis)
                 .Where(page => !HasValue(page.Axis, value))
@@ -592,7 +600,17 @@ static class PdfBuilder
             }
         }
 
-        return $"window.docfxAppliesTo = {JsonSerializer.Serialize(new { framework, value, axisValues, otherAxisPages = otherAxisPages is { Length: > 0 } ? otherAxisPages : null, parts = parts is { Length: > 0 } ? parts : null, pageParts })};";
+        var script = new Dictionary<string, object?> { ["framework"] = framework, ["value"] = value, ["axisValues"] = axisValues };
+        // only for a value that stands for a moniker, of which most sites have none
+        if (monikers.Length > 0)
+        {
+            script["monikers"] = monikers;
+            script["axisMonikers"] = axisMonikers;
+        }
+        script["otherAxisPages"] = otherAxisPages is { Length: > 0 } ? otherAxisPages : null;
+        script["parts"] = parts is { Length: > 0 } ? parts : null;
+        script["pageParts"] = pageParts;
+        return $"window.docfxAppliesTo = {JsonSerializer.Serialize(script)};";
 
         static IEnumerable<(string Href, Axis Axis)> PagesWithAxis(Outline node, Axis? axis) =>
             (node.items ?? []).SelectMany(item =>

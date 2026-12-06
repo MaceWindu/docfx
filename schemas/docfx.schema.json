@@ -752,6 +752,11 @@
                         "minItems": 1,
                         "items": { "type": "string" },
                         "description": "Glob patterns of the project files that have this value, relative to any `src` that holds it."
+                      },
+                      "moniker": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9._-]+$",
+                        "description": "The moniker of the moniker sections (`::: moniker range`) of conceptual pages this value stands for, e.g. `ef9`. In the modern template, picking the value picks the moniker and picking the moniker picks the value, one dropdown shows where the values stand for every moniker of a page, and a PDF with `pdfAxisValue` leaves out the sections of the other monikers of the axis. At most one value per moniker."
                       }
                     }
                   }
