@@ -76,6 +76,8 @@ These metadata applies to TOC files that controls behaviors of PDF generation.
 
 Indicates whether to generate PDF and shows the "Download PDF" button on the site.
 
+Only `true` generates a PDF: another value, such as `"false"` or `0`, generates none and warns. The other options are read only from a TOC file with `pdf: true`. A TOC file with `pdf: true` that cannot be read, such as one with an option of the wrong type (`pdfTocPage: maybe`), is an error that skips only its own PDF. Warnings about a page name it by its path and its PDF, by the `pdfFileName` and the TOC file, such as `api.pdf (v2/toc.json)`, as several PDFs can print a page.
+
 ### `pdfFileName`
 
 Sets the PDF output file name. The default value is `toc.pdf`.
@@ -91,7 +93,7 @@ Controls the source for the PDF Table of Contents. Possible values:
 - `toc` (default): Generates TOC from the `toc.yml` structure.
 - `headings`: Generates TOC from headings (h1, h2, h3, etc.) extracted from document content.
 
-When set to `headings`, the TOC reflects the actual heading structure within each document rather than the navigation defined in `toc.yml`. This is useful for single-document or small documentation sets where you want the PDF TOC to show the internal sections of each document.
+When set to `headings`, the TOC reflects the actual heading structure within each document rather than the navigation defined in `toc.yml`. This is useful for single-document or small documentation sets where you want the PDF TOC to show the internal sections of each document. Only headings the PDF prints are listed: the headings of a tab that is not selected are listed with the `modern` template, which prints every tab, and left out with the `default` template, which prints only the selected tab.
 
 ```yaml
 pdf: true

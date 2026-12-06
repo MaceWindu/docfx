@@ -51,7 +51,9 @@ public static partial class DotnetApiCatalog
         {
             Logger.Flush();
             Logger.PrintSummary();
-            Logger.UnregisterAllListeners();
+
+            // Only the listener this call registered: an application that calls it may have registered its own.
+            Logger.UnregisterListener(consoleLogListener);
         }
     }
 
@@ -84,7 +86,10 @@ public static partial class DotnetApiCatalog
 
         async Task Build(ExtractMetadataConfig config, DotnetApiOptions options)
         {
-            var assemblies = await Compile(config);
+            if (await Compile(config) is not { } assemblies)
+            {
+                return;
+            }
 
             switch (config.OutputFormat)
             {
@@ -137,6 +142,7 @@ public static partial class DotnetApiCatalog
             IncludeExplicitInterfaceImplementations = configModel?.IncludeExplicitInterfaceImplementations ?? false,
             GlobalNamespaceId = configModel?.GlobalNamespaceId,
             MSBuildProperties = configModel?.Properties,
+            TargetFramework = string.IsNullOrWhiteSpace(configModel?.TargetFramework) ? null : configModel.TargetFramework.Trim(),
             OutputFormat = configModel?.OutputFormat ?? default,
             OutputFolder = outputFolder,
             CodeSourceBasePath = configModel?.CodeSourceBasePath,

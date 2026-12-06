@@ -1,6 +1,9 @@
 // Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using Docfx.Common;
 using Docfx.Pdf;
 using Docfx.Tests.Common;
 using Microsoft.AspNetCore.Builder;
@@ -32,6 +35,105 @@ public class PdfTest : TestBase
 
         Assert.Equal((true, "state"), await PdfBuilder.WaitOrGiveUp(Task.FromResult("state"), TimeSpan.FromMilliseconds(10), CancellationToken.None));
         await Assert.ThrowsAsync<InvalidOperationException>(() => PdfBuilder.WaitOrGiveUp(Task.FromException<string>(new InvalidOperationException()), TimeSpan.FromSeconds(1), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task APageBusyBeforeItsContentLoadedDoesNotStopThePdf()
+    {
+        var directory = GetRandomFolder();
+        var configPath = CreateFile("docfx.json",
+            """
+            {
+                "build": {
+                    "content": [{ "files": [ "*.md", "toc.yml" ] }],
+                    "template": ["default"],
+                    "dest": "_site"
+                }
+            }
+            """, directory);
+        CreateFile("toc.yml",
+            """
+            pdf: true
+            items:
+            - name: Busy
+              href: busy.md
+            - name: Calm
+              href: calm.md
+            """, directory);
+        // keeps the page busy before its content has loaded, for far longer than the timeout
+        CreateFile("busy.md",
+            """
+            # Busy
+
+            <script>const end = Date.now() + 60000; while (Date.now() < end) { }</script>
+            """, directory);
+        CreateFile("calm.md", "# Calm page", directory);
+
+        await Docset.Build(configPath);
+
+        var timeout = Environment.GetEnvironmentVariable("DOCFX_PDF_TIMEOUT");
+        Environment.SetEnvironmentVariable("DOCFX_PDF_TIMEOUT", "2000");
+        try
+        {
+            var started = Stopwatch.StartNew();
+            await Docset.Pdf(configPath);
+
+            // the busy page is given up on after the timeout, and the other pages are printed
+            Assert.True(started.Elapsed < TimeSpan.FromSeconds(40), $"took {started.Elapsed}");
+            using var pdf = PdfDocument.Open(Path.Combine(directory, "_site", "toc.pdf"));
+            Assert.Contains(pdf.GetPages(), page => page.Text.Contains("Calm page"));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("DOCFX_PDF_TIMEOUT", timeout);
+        }
+    }
+
+    [Fact]
+    public async Task APageBusyAfterItsContentLoadedTimesOut()
+    {
+        var directory = GetRandomFolder();
+        var configPath = CreateFile("docfx.json",
+            """
+            {
+                "build": {
+                    "content": [{ "files": [ "*.md", "toc.yml" ] }],
+                    "template": ["default"],
+                    "dest": "_site"
+                }
+            }
+            """, directory);
+        CreateFile("toc.yml",
+            """
+            pdf: true
+            items:
+            - name: Busy
+              href: busy.md
+            """, directory);
+        // keeps the page busy right after its content loaded, for far longer than the timeout
+        CreateFile("busy.md",
+            """
+            # Busy
+
+            <script>document.addEventListener('DOMContentLoaded', () => setTimeout(() => { const end = Date.now() + 60000; while (Date.now() < end) { } }, 0))</script>
+            """, directory);
+
+        await Docset.Build(configPath);
+
+        var timeout = Environment.GetEnvironmentVariable("DOCFX_PDF_TIMEOUT");
+        Environment.SetEnvironmentVariable("DOCFX_PDF_TIMEOUT", "2000");
+        try
+        {
+            var started = Stopwatch.StartNew();
+            await Docset.Pdf(configPath);
+
+            // the page is given up on after the timeout, not waited for until its script ends
+            Assert.True(started.Elapsed < TimeSpan.FromSeconds(40), $"took {started.Elapsed}");
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("DOCFX_PDF_TIMEOUT", timeout);
+        }
     }
 
     [Theory]
@@ -185,6 +287,118 @@ public class PdfTest : TestBase
     }
 
     [Fact]
+    public async Task HeadingsTocListsTheHeadingsOfThePage()
+    {
+        var directory = GetRandomFolder();
+        var configPath = CreateFile("docfx.json",
+            """
+            {
+                "build": {
+                    "content": [{ "files": [ "*.md", "toc.yml" ] }],
+                    "template": ["default"],
+                    "dest": "_site"
+                }
+            }
+            """, directory);
+        CreateFile("toc.yml",
+            """
+            pdf: true
+            pdfTocPage: true
+            pdfTocSource: headings
+            pdfTocHeadingDepth: 3
+            items:
+            - name: Setup
+              href: setup.md
+            """, directory);
+        CreateFile("setup.md",
+            """
+            # Setup
+
+            ## Install the tool
+
+            ### Check the prerequisites
+
+            #### Deeper than the depth
+
+            ## Run the tool
+            """, directory);
+
+        await Docset.Build(configPath);
+        await Docset.Pdf(configPath);
+
+        using var pdf = PdfDocument.Open(Path.Combine(directory, "_site", "toc.pdf"));
+        var toc = pdf.GetPage(1).Text;
+        Assert.Contains("Install the tool", toc);
+        Assert.Contains("Check the prerequisites", toc);
+        Assert.Contains("Run the tool", toc);
+        Assert.DoesNotContain("Deeper than the depth", toc);
+        Assert.True(toc.IndexOf("Install the tool") < toc.IndexOf("Check the prerequisites"));
+        Assert.True(toc.IndexOf("Check the prerequisites") < toc.IndexOf("Run the tool"));
+    }
+
+    [Theory]
+    [InlineData("\"default\"", false)]
+    [InlineData("\"default\", \"modern\"", true)]
+    public async Task HeadingsTocListsTheHeadingsOfATabThatIsNotSelectedOnlyIfItIsPrinted(string templates, bool printed)
+    {
+        var directory = GetRandomFolder();
+        var configPath = CreateFile("docfx.json",
+            $$"""
+            {
+                "build": {
+                    "content": [{ "files": [ "*.md", "toc.yml" ] }],
+                    "template": [{{templates}}],
+                    "dest": "_site"
+                }
+            }
+            """, directory);
+        CreateFile("toc.yml",
+            """
+            pdf: true
+            pdfTocPage: true
+            pdfTocSource: headings
+            items:
+            - name: Setup
+              href: setup.md
+            """, directory);
+        CreateFile("setup.md",
+            """
+            # Setup
+
+            ## Before the tabs
+
+            # [Windows](#tab/windows)
+
+            ## On Windows
+
+            Windows text.
+
+            # [Linux](#tab/linux)
+
+            ## On Linux
+
+            Linux text.
+
+            ---
+
+            ## After the tabs
+            """, directory);
+
+        await Docset.Build(configPath);
+        await Docset.Pdf(configPath);
+
+        using var pdf = PdfDocument.Open(Path.Combine(directory, "_site", "toc.pdf"));
+        var toc = pdf.GetPage(1).Text;
+        Assert.Contains("Before the tabs", toc);
+        Assert.Contains("On Windows", toc);
+        Assert.Contains("After the tabs", toc);
+        // the modern template prints every tab, the default template only the selected one
+        var content = pdf.GetPages().Skip(1).Select(page => page.Text).ToArray();
+        Assert.Equal(printed, content.Any(text => text.Contains("On Linux")));
+        Assert.Equal(printed, toc.Contains("On Linux"));
+    }
+
+    [Fact]
     public async Task LoadsPagesFromAPortChromiumRestricts()
     {
         await using var server = await ServeOnRestrictedPort();
@@ -232,6 +446,125 @@ public class PdfTest : TestBase
             Assert.Skip("Every restricted port tried is taken.");
             return null;
         }
+    }
+
+    [Fact]
+    public void OnlyATableOfContentsOfAPdfIsReadWhole()
+    {
+        using var listener = new TestListenerScope();
+
+        // an option of the wrong type, written by hand, where there is no PDF to apply it to
+        Assert.Null(PdfBuilder.ReadPdfOutline("""{ "items": [ { "name": "A", "href": "a.html" } ], "pdfTocPage": "maybe" }"""u8.ToArray(), "toc.json"));
+        Assert.Null(PdfBuilder.ReadPdfOutline("""{ "pdf": false, "pdfTocHeadingDepth": "deep" }"""u8.ToArray(), "toc.json"));
+        Assert.Null(PdfBuilder.ReadPdfOutline("""[ "not", "an", "outline" ]"""u8.ToArray(), "toc.json"));
+        Assert.Empty(listener.GetItemsByLogLevel(Docfx.Common.LogLevel.Error));
+        Assert.Empty(listener.GetItemsByLogLevel(Docfx.Common.LogLevel.Warning));
+
+        // only true is a PDF, as the boolean the outline reads; a value of another kind is none, and says so
+        Assert.Null(PdfBuilder.ReadPdfOutline("""{ "pdf": "false", "items": [] }"""u8.ToArray(), "text/toc.json"));
+        Assert.Null(PdfBuilder.ReadPdfOutline("""{ "pdf": 0, "items": [] }"""u8.ToArray(), "number/toc.json"));
+        Assert.Empty(listener.GetItemsByLogLevel(Docfx.Common.LogLevel.Error));
+        Assert.Equal(
+            ["'pdf' of table of contents 'text/toc.json' is not true or false, so it has no PDF.", "'pdf' of table of contents 'number/toc.json' is not true or false, so it has no PDF."],
+            listener.GetItemsByLogLevel(Docfx.Common.LogLevel.Warning).Select(w => w.Message));
+
+        var outline = PdfBuilder.ReadPdfOutline("""{ "pdf": true, "pdfTocPage": true, "items": [ { "name": "A", "href": "a.html" } ] }"""u8.ToArray(), "guide/toc.json");
+        Assert.True(outline?.pdfTocPage);
+        Assert.Equal("A", outline.items?.Single().name);
+        Assert.Equal("guide/toc.json", outline.Label);
+
+        // the PDF of a table of contents that cannot be read says which one, and does not stop the others
+        Assert.Null(PdfBuilder.ReadPdfOutline("""{ "pdf": true, "pdfTocPage": "maybe" }"""u8.ToArray(), "wrong/toc.json"));
+        Assert.Contains(listener.GetItemsByLogLevel(Docfx.Common.LogLevel.Error), x => x.Message.Contains("'wrong/toc.json'"));
+        Assert.Null(PdfBuilder.ReadPdfOutline("""{ "pdf": true, """u8.ToArray(), "broken/toc.json"));
+        Assert.Contains(listener.GetItemsByLogLevel(Docfx.Common.LogLevel.Error), x => x.Message.Contains("'broken/toc.json'"));
+        // the error count is global, and later tests check it
+        Logger.ResetCount();
+    }
+
+    [Fact]
+    public void AKeyWrittenTwiceHasItsLastValue()
+    {
+        using var listener = new TestListenerScope();
+
+        Assert.NotNull(PdfBuilder.ReadPdfOutline("""{ "pdf": false, "pdf": true, "items": [] }"""u8.ToArray(), "toc.json"));
+        Assert.Null(PdfBuilder.ReadPdfOutline("""{ "pdf": true, "pdf": false, "items": [] }"""u8.ToArray(), "toc.json"));
+        Assert.Equal("B", PdfBuilder.ReadPdfOutline("""{ "pdf": true, "items": [ { "name": "A", "name": "B" } ] }"""u8.ToArray(), "toc.json")?.items?.Single().name);
+        Assert.Empty(listener.GetItemsByLogLevel(Docfx.Common.LogLevel.Error));
+        Assert.Empty(listener.GetItemsByLogLevel(Docfx.Common.LogLevel.Warning));
+    }
+
+    [Theory]
+    [InlineData("api.pdf", "v2/toc.json", "api.pdf (v2/toc.json)")]
+    [InlineData(null, "v2/toc.json", "v2/toc.json")]
+    [InlineData("api.pdf", null, "api.pdf")]
+    public void APdfIsNamedByItsFileNameAndTableOfContents(string fileName, string tocPath, string label)
+    {
+        // as warnings about a page name it, which several PDFs can print
+        Assert.Equal(label, new PdfBuilder.Outline { name = "API", pdfFileName = fileName, tocPath = tocPath }.Label);
+    }
+
+    [Fact]
+    public async Task ATableOfContentsThatCannotBeReadStopsOnlyItsOwnPdf()
+    {
+        var directory = GetRandomFolder();
+        var configPath = CreateFile("docfx.json",
+            """
+            {
+                "build": {
+                    "content": [{ "files": [ "*.md", "*/*.md", "**/toc.yml" ] }],
+                    "template": ["default"],
+                    "dest": "_site"
+                }
+            }
+            """, directory);
+        CreateFile("good/toc.yml",
+            """
+            pdf: true
+            items:
+            - name: Good
+              href: good.md
+            """, directory);
+        CreateFile("good/good.md", "# Good", directory);
+        CreateFile("wrong/toc.yml",
+            """
+            pdf: true
+            pdfTocPage: maybe
+            items:
+            - name: Wrong
+              href: wrong.md
+            """, directory);
+        CreateFile("wrong/wrong.md", "# Wrong", directory);
+
+        await Docset.Build(configPath);
+        // Docset.Pdf disposes every listener when it ends, which a TestListenerScope cannot outlive
+        var errors = new ErrorCollector();
+        Logger.RegisterListener(errors);
+        await Docset.Pdf(configPath);
+
+        Assert.True(File.Exists(Path.Combine(directory, "_site", "good", "toc.pdf")));
+        Assert.False(File.Exists(Path.Combine(directory, "_site", "wrong", "toc.pdf")));
+        Assert.Contains(errors.Messages, message => message.Contains("'wrong/toc.json'"));
+        Logger.ResetCount();
+    }
+
+    private sealed class ErrorCollector : ILoggerListener
+    {
+        private readonly ConcurrentQueue<string> _messages = new();
+
+        public List<string> Messages => [.. _messages];
+
+        public void WriteLine(ILogItem item)
+        {
+            if (item.LogLevel == Docfx.Common.LogLevel.Error)
+            {
+                _messages.Enqueue(item.Message);
+            }
+        }
+
+        public void Flush() { }
+
+        public void Dispose() { }
     }
 
     private static void AssertPageDestination(PdfDocument pdf, ExplicitDestination destination, int pageNumber)
