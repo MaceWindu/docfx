@@ -53,4 +53,12 @@ internal class MetadataAxisValueConfig
     [JsonProperty("files")]
     [JsonPropertyName("files")]
     public List<string> Files { get; set; }
+
+    /// <summary>
+    /// The moniker of the moniker sections (`::: moniker range`) of conceptual pages this value stands for, e.g.
+    /// `ef9`: in the modern template, picking the value picks the moniker, and picking the moniker picks the value.
+    /// </summary>
+    [JsonProperty("moniker")]
+    [JsonPropertyName("moniker")]
+    public string Moniker { get; set; }
 }

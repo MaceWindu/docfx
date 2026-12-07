@@ -632,6 +632,39 @@ public class TargetFrameworkHelperTest
         axis.Default.Should().Be("ef9");
     }
 
+    [Fact]
+    public void TheTableOfContentsNamesTheMonikerAValueStandsFor()
+    {
+        var axis = TargetFrameworkAxis.Create(
+            [new() { Name = "EF Core", Values = [new() { Id = "ef3", Files = ["a"], Moniker = "ef-3.1" }, new() { Id = "ef9", Files = ["b"] }] }],
+            ["."]);
+
+        var values = (List<Dictionary<string, object>>)axis.ToTocMetadata()["values"];
+
+        values[0].Should().Contain("moniker", "ef-3.1");
+        // a value stands for no moniker unless it names one, whatever its id
+        values[1].Should().NotContainKey("moniker");
+    }
+
+    [Theory]
+    // what the moniker selector lists: a range such as `ef8 || ef9` is two monikers
+    [InlineData("ef 9", "ef8")]
+    [InlineData("ef8||ef9", "ef8")]
+    [InlineData(">=ef9", "ef8")]
+    // one value per moniker, which picking the moniker picks
+    [InlineData("ef", "ef")]
+    public void AMonikerThatIsNoMonikerNameOrOfTwoValuesIsInvalid(string first, string second)
+    {
+        using var listener = new Docfx.Tests.Common.TestListenerScope();
+
+        var axis = TargetFrameworkAxis.Create(
+            [new() { Name = "EF", Values = [new() { Id = "ef9", Files = ["a"], Moniker = first }, new() { Id = "ef8", Files = ["b"], Moniker = second }] }],
+            ["."]);
+
+        axis.Should().BeNull();
+        listener.GetItemsByLogLevel(Docfx.Common.LogLevel.Error).Should().ContainSingle(x => x.Code == Docfx.Common.ErrorCodes.Metadata.InvalidAxis);
+    }
+
     [Theory]
     [InlineData("net8.0-windows7", "net8.0-windows7.0 net8.0-windows7", "net8.0-windows7.0")]
     [InlineData("net8.0-windows7.0", "net8.0-windows7.0 net8.0-windows7", "net8.0-windows7.0")]

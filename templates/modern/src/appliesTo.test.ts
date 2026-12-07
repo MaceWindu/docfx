@@ -7,8 +7,8 @@ import { TemplateResult } from 'lit-html'
 import {
   Axis, Selection, Toc, TocEntry, addHeadingAnchors, applyPrintSelection, applySelection, appliesToPicker, articleEntries, axisKey, canReference, chooseGroup, chooseGroups,
   distinguishCopies, entryDisplay, entryHref, findPath, frameworkLabel, getChoices, getSelection, hashId, initAppliesTo, isAvailable, isEntryShown, isHiddenBySelection,
-  isNavEntryShown, keepLinkSelection, memberElements, narrowSelection, parseUnits, rank, scrollToShownTarget, select, shownEntries, shownTarget, sortFrameworks, unitsOf, validFramework,
-  withSelectionCache
+  isNavEntryShown, keepLinkSelection, memberElements, narrowSelection, parseUnits, rank, scrollToShownTarget, select, shownEntries, shownTarget, sortFrameworks, standsForMonikers,
+  unitsOf, validFramework, valuesOfMoniker, withSelectionCache
 } from './appliesTo'
 import { installDom } from './fakeDom'
 
@@ -1691,4 +1691,101 @@ test('a class derived, or a member inherited, in other frameworks only is dimmed
 
   applySelection({})
   assert.ok(!dimmed('Derived_Net8') && !dimmed('Inherited_Net8'))
+})
+
+// An axis whose values stand for the monikers of the moniker sections of conceptual pages, named unlike the values
+const efMonikers: Axis = {
+  name: 'EF Core',
+  values: [{ id: 'ef3', label: 'EF Core 3.1', moniker: 'ef-3' }, { id: 'ef9', label: 'EF Core 9', moniker: 'ef-9' }, { id: 'ef10', label: 'EF Core 10' }]
+}
+
+test('the values of axes stand for the monikers they name', () => {
+  // a value stands for no moniker unless it names one, whatever its id
+  assert.deepStrictEqual(valuesOfMoniker([efMonikers], 'ef-9'), [{ key: 'ef-core', id: 'ef9' }])
+  assert.deepStrictEqual(valuesOfMoniker([efMonikers], 'ef10'), [])
+  assert.deepStrictEqual(valuesOfMoniker([ef, efMonikers], 'ef-3'), [{ key: 'ef-core', id: 'ef3' }])
+  const drivers: Axis = { name: 'Driver', values: [{ id: 'd3', label: 'Driver 3', moniker: 'ef-3' }] }
+  assert.deepStrictEqual(valuesOfMoniker([efMonikers, drivers], 'ef-3'), [{ key: 'ef-core', id: 'ef3' }, { key: 'driver', id: 'd3' }])
+
+  // the picker stands for the monikers of a page when a value stands for each
+  assert.ok(standsForMonikers([efMonikers], ['ef-3', 'ef-9']))
+  assert.ok(!standsForMonikers([efMonikers], ['ef-3', 'net-5.0']))
+  assert.ok(!standsForMonikers([efMonikers], []))
+  assert.ok(!standsForMonikers([ef], ['ef3']))
+})
+
+const monikerPage = `${pickerSite}
+  <article>
+    <h1 id="Lib_Shared" data-applies-to="ef3:netstandard2.0 ef9:net8.0">Shared</h1>
+    <div class="monikerRange" data-moniker="ef-3"><p id="Ef3">For EF Core 3.1.</p></div>
+    <div class="monikerRange" data-moniker="ef-9"><p id="Ef9">For EF Core 9.</p></div>
+  </article>`
+
+test('a value that stands for a moniker picks it, and picking the moniker picks the value', async() => {
+  fetchTocs({
+    '/docs/ef/toc.json': {
+      axis: efMonikers,
+      items: [{ name: 'Shared', href: 'Lib.Shared.html', appliesTo: [{ version: 'ef3', frameworks: ['netstandard2.0'] }, { version: 'ef9', frameworks: ['net8.0'] }] }]
+    }
+  })
+  const { document, storage } = installDom(monikerPage, 'https://example.org/docs/ef/Lib.Shared.html')
+  const shown = (id: string) => document.getElementById(id).closest('div[data-moniker]').style.display !== 'none'
+  await initAppliesTo()
+
+  // the moniker selector picks EF Core 3.1's moniker: the picker picks EF Core 3.1
+  storage.set('moniker', 'ef-3')
+  document.dispatchEvent(new CustomEvent('docfx:monikerpicked', { detail: 'ef-3' }))
+  assert.strictEqual(storage.get('docfx.axis./docs/.ef-core'), 'ef3')
+  // a moniker no value stands for picks nothing
+  document.dispatchEvent(new CustomEvent('docfx:monikerpicked', { detail: 'net-5.0' }))
+  assert.strictEqual(storage.get('docfx.axis./docs/.ef-core'), 'ef3')
+
+  // the picker picks EF Core 9: the moniker it stands for too, which shows its sections
+  const isTemplate = (v: unknown): v is TemplateResult => Array.isArray((v as TemplateResult)?.strings)
+  const templates = (result: TemplateResult): TemplateResult[] =>
+    [result, ...result.values.flatMap(v => Array.isArray(v) ? v : [v]).filter(isTemplate).flatMap(templates)]
+  const clicks = (result: TemplateResult) => templates(result).flatMap(r => r.strings.flatMap((s, i) => s.endsWith('@click=') ? [r.values[i] as (e: unknown) => void] : []))
+  const picker = () => clicks(appliesToPicker(getChoices({ axis: efMonikers, items: [{ appliesTo: [{ version: 'ef9', frameworks: ['net8.0'] }] }] })))
+  // All, EF Core 3.1, EF Core 9, EF Core 10, then the frameworks
+  picker()[2]({ preventDefault: () => { } })
+  assert.strictEqual(storage.get('docfx.axis./docs/.ef-core'), 'ef9')
+  assert.strictEqual(storage.get('moniker'), 'ef-9')
+  assert.ok(shown('Ef9') && !shown('Ef3'))
+
+  // "All" leaves the moniker as it is, as the moniker selector has none, and so does a value that stands for none
+  picker()[0]({ preventDefault: () => { } })
+  assert.ok(!storage.has('docfx.axis./docs/.ef-core'))
+  assert.strictEqual(storage.get('moniker'), 'ef-9')
+  picker()[3]({ preventDefault: () => { } })
+  assert.strictEqual(storage.get('docfx.axis./docs/.ef-core'), 'ef10')
+  assert.strictEqual(storage.get('moniker'), 'ef-9')
+})
+
+test('a link that picks a value picks the moniker it stands for', () => {
+  const { document, storage } = installDom(monikerPage, 'https://example.org/docs/api/Lib.Shared.html?ef-core=ef3')
+  keepLinkSelection({ frameworks, axis: efMonikers, key: 'ef-core' })
+  assert.strictEqual(storage.get('docfx.axis./docs/.ef-core'), 'ef3')
+  assert.strictEqual(storage.get('moniker'), 'ef-3')
+  assert.strictEqual(document.getElementById('Ef9').closest('div[data-moniker]').style.display, 'none')
+})
+
+test('in print, a value that stands for a moniker leaves out the sections of the other monikers of its axis', () => {
+  const { document, window } = installDom(`${site}<body><article>
+    <h1 id="Guide">Guide</h1>
+    <div class="monikerRange" data-moniker="ef-3"><p id="Ef3">For EF Core 3.1.</p></div>
+    <div class="monikerRange" data-moniker="ef-3 ef-9"><p id="Both">For both.</p></div>
+    <div class="monikerRange" data-moniker="ef-9"><p id="Ef9">For EF Core 9.</p></div>
+    <div class="monikerRange" data-moniker="net-5.0"><p id="Net5">For .NET 5.</p></div>
+  </article></body>`, 'https://example.org/docs/guide.html')
+  const docfxAppliesTo: Window['docfxAppliesTo'] = { value: 'ef9', axisValues: ['ef3', 'ef9'], monikers: ['ef-9'], axisMonikers: ['ef-3', 'ef-9'] }
+  Object.assign(window, { docfxAppliesTo })
+  applyPrintSelection()
+  const printed = (id: string) => !document.getElementById(id).closest('[hidden]')
+
+  assert.ok(!printed('Ef3'))
+  // a section of the value's moniker too, and one of a moniker of no value of the axis, which says nothing about it
+  assert.ok(printed('Both') && printed('Ef9') && printed('Net5'))
+  // marked for `docfx pdf`, which makes the links to it text
+  assert.ok(document.querySelector('[data-applies-to-left-out] #Ef3'))
+  assert.ok(docfxAppliesTo.applied)
 })

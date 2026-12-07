@@ -166,6 +166,10 @@ modern template shows a moniker selector in the navbar listing the monikers of t
 - When the version of the current page declares the monikers it covers (the `moniker` field of
   a [version entry](#configure-the-version-selector)), those monikers apply by default until
   the reader picks one.
+- When API docs are built with an [axis](../reference/docfx-json-reference.md#axes), such as
+  the version of a dependency, a value of the axis can stand for a moniker with its `moniker`
+  field: the framework or axis value picker of the API pages and the moniker selector then
+  pick together, and on pages whose every moniker a value stands for, only the picker is shown.
 
 The moniker filtering composes with [versions and locales](#combining-versions-and-locales):
 every version and locale page keeps its own moniker sections, and the version selector, the

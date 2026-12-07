@@ -17,6 +17,8 @@ export class FakeElement {
   childNodes: (FakeElement | string)[] = []
   parentElement: FakeElement | null = null
   scrolledIntoView = false
+  // the inline style, which the moniker selector sets `display` of
+  readonly style: Record<string, string> = { display: '' }
 
   constructor(tag: string) {
     this.tagName = tag.toUpperCase()
@@ -276,6 +278,7 @@ export function parseHtml(markup: string): FakeElement {
 export function installDom(markup: string, url = 'https://example.org/docs/api/Lib.Shared.html', navigation: NavigationTimingType = 'navigate') {
   const root = parseHtml(markup)
   const listeners = new Map<string, ((event: unknown) => void)[]>()
+  const documentListeners = new Map<string, ((event: unknown) => void)[]>()
   const items = new Map<string, string>()
   const location = { url: new URL(url) }
 
@@ -285,7 +288,10 @@ export function installDom(markup: string, url = 'https://example.org/docs/api/L
     querySelectorAll: (selector: string) => root.querySelectorAll(selector),
     querySelector: (selector: string) => root.querySelector(selector),
     getElementById: (id: string) => root.querySelectorAll('[id]').find(e => e.id === id) || null,
-    createElement: (tag: string) => new FakeElement(tag)
+    createElement: (tag: string) => new FakeElement(tag),
+    // events a page sends itself, such as `docfx:monikerchanged`
+    addEventListener: (type: string, listener: (event: unknown) => void) => documentListeners.set(type, [...(documentListeners.get(type) || []), listener]),
+    dispatchEvent: (event: { type: string }) => { (documentListeners.get(event.type) || []).forEach(l => l(event)); return true }
   }
   const window = {
     get location() { return location.url },
