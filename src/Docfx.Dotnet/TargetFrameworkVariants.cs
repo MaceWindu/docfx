@@ -53,6 +53,7 @@ internal static partial class TargetFrameworkVariants
         nameof(MetadataItem.Parent),
         nameof(MetadataItem.Type),
         nameof(MetadataItem.AssemblyNameList),
+        nameof(MetadataItem.NamespaceAssembly),
         nameof(MetadataItem.NamespaceName),
         nameof(MetadataItem.Source),
         nameof(MetadataItem.Documentation),
