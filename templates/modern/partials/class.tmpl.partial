@@ -14,13 +14,14 @@
 <a id="{{id}}" data-uid="{{uid}}" data-overload></a>
 {{/overload}}
 
-<h3 id="{{id}}" data-uid="{{uid}}">
+<h3 id="{{id}}" data-uid="{{uid}}"{{#appliesToData}} data-applies-to="{{appliesToData}}"{{/appliesToData}}>
   {{! dir="auto" lays the name out by its first character, e.g. `Calculator()` stays left-to-right in a right-to-left page }}
-  <span dir="auto">{{name.0.value}}</span>
+  <span dir="auto">{{name.0.value}}</span>{{#showAppliesToBadge}} <span class="applies-to ms-2 fs-6 fw-normal text-body-secondary">{{>partials/appliesTo}}</span>{{/showAppliesToBadge}}
   {{#sourceurl}}<a class="header-action link-secondary" title="{{__global.viewSource}}" href="{{sourceurl}}"><i class="bi bi-code-slash"></i></a>{{/sourceurl}}
 </h3>
 
 {{>partials/class.member}}
+{{>partials/apiVariants}}
 
 {{/children}}
 {{/children}}

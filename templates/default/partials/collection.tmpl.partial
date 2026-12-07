@@ -1,6 +1,6 @@
 {{!Licensed to the .NET Foundation under one or more agreements. The .NET Foundation licenses this file to you under the MIT license.}}
 
-<h1 id="{{id}}" data-uid="{{uid}}">{{>partials/title}}</h1>
+<h1 id="{{id}}" data-uid="{{uid}}">{{>partials/title}}</h1>{{#showAppliesTo}}<h6><strong>{{__global.appliesTo}}</strong>: {{>partials/appliesTo}}</h6>{{/showAppliesTo}}
 <div class="markdown level0 summary">{{{summary}}}</div>
 <div class="markdown level0 conceptual">{{{conceptual}}}</div>
 
@@ -15,10 +15,10 @@
 {{#extensionMethods}}
 <div>
   {{#definition}}
-    <xref uid="{{definition}}" altProperty="fullName" displayProperty="nameWithType"/>
+    <xref uid="{{definition}}" altProperty="fullName" displayProperty="nameWithType"/>{{#showAppliesToBadge}} <span class="applies-to">{{>partials/appliesTo}}</span>{{/showAppliesToBadge}}
   {{/definition}}
   {{^definition}}
-    <xref uid="{{uid}}" altProperty="fullName" displayProperty="nameWithType"/>
+    <xref uid="{{uid}}" altProperty="fullName" displayProperty="nameWithType"/>{{#showAppliesToBadge}} <span class="applies-to">{{>partials/appliesTo}}</span>{{/showAppliesToBadge}}
   {{/definition}}
 </div>
 {{/extensionMethods}}

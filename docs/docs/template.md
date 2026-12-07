@@ -46,6 +46,9 @@ Name         | Type    | Description
 `_disableAffix`         | bool    | Whether to show the right rail.
 `_disableNextArticle`   | bool    | Whether to show the previous and next article link.
 `_disableTocFilter`     | bool    | Whether to show the table of content filter box.
+`_disableApiAppliesTo`  | bool    | Whether to hide which target frameworks an API applies to. What differs in other frameworks is still shown.
+`_disableApiAppliesToFrameworks` | bool | Whether to hide the frameworks of each axis value an API applies to, and show the values only.
+`_frameworkNames`       | object  | The names to show for target frameworks, by framework.
 `_googleAnalyticsTagId` | string  | Enables Google Analytics web traffic analysis.
 `_lang`                  | string  | Primary language of the page. If unset, the `<html>` tag will not have `lang` property.
 `_dir`                   | string  | The text direction of the page, `rtl` or `ltr`. Defaults to `rtl` for a right-to-left `_lang` such as Arabic, Hebrew and Persian. See [right-to-left languages](#right-to-left-languages).
@@ -72,6 +75,9 @@ Name         | Type    | Description
 `_disableBreadcrumb`    | bool    | Whether to show the breadcrumb.
 `_disableToc`           | bool    | Whether to show the TOC.
 `_disableAffix`         | bool    | Whether to show the right rail.
+`_disableApiAppliesTo`  | bool    | Whether to hide which target frameworks an API applies to. What differs in other frameworks is still shown.
+`_disableApiAppliesToFrameworks` | bool | Whether to hide the frameworks of each axis value an API applies to, and show the values only.
+`_frameworkNames`       | object  | The names to show for target frameworks, by framework.
 `_googleAnalyticsTagId` | string  | Enables Google Analytics web traffic analysis.
 `_lang`                 | string | Primary language of the page. If unset, the `<html>` tag will not have `lang` property.
 

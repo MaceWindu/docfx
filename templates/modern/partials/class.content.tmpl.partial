@@ -62,7 +62,7 @@
   <dd>
 {{/implements.0}}
 {{#implements}}
-    <div>{{{specName.0.value}}}</div>
+    <div>{{{specName.0.value}}}{{#showAppliesToBadge}}<span class="applies-to ms-2 text-body-secondary">{{>partials/appliesTo}}</span>{{/showAppliesToBadge}}</div>
 {{/implements}}
 {{#implements.0}}
   </dd>
@@ -76,7 +76,7 @@
   <dd>
 {{/derivedClasses.0}}
 {{#derivedClasses}}
-    <div>{{{specName.0.value}}}</div>
+    <div>{{{specName.0.value}}}{{#showAppliesToBadge}}<span class="applies-to ms-2 text-body-secondary">{{>partials/appliesTo}}</span>{{/showAppliesToBadge}}</div>
 {{/derivedClasses}}
 {{#derivedClasses.0}}
   </dd>
@@ -88,7 +88,7 @@
   <dt>{{__global.derived}}</dt>
   <dd>
 {{#derivedClasses}}
-    <div>{{{specName.0.value}}}</div>
+    <div>{{{specName.0.value}}}{{#showAppliesToBadge}}<span class="applies-to ms-2 text-body-secondary">{{>partials/appliesTo}}</span>{{/showAppliesToBadge}}</div>
 {{/derivedClasses}}
   </dd>
 </dl>
@@ -102,10 +102,10 @@
 {{#inheritedMembers}}
   <div>
   {{#definition}}
-    <xref uid="{{definition}}" text="{{nameWithType.0.value}}" alt="{{fullName.0.value}}"/>
+    <xref uid="{{definition}}" text="{{nameWithType.0.value}}" alt="{{fullName.0.value}}"/>{{#showAppliesToBadge}} <span class="applies-to ms-2 text-body-secondary">{{>partials/appliesTo}}</span>{{/showAppliesToBadge}}
   {{/definition}}
   {{^definition}}
-    <xref uid="{{uid}}" text="{{nameWithType.0.value}}" alt="{{fullName.0.value}}"/>
+    <xref uid="{{uid}}" text="{{nameWithType.0.value}}" alt="{{fullName.0.value}}"/>{{#showAppliesToBadge}} <span class="applies-to ms-2 text-body-secondary">{{>partials/appliesTo}}</span>{{/showAppliesToBadge}}
   {{/definition}}
   </div>
 {{/inheritedMembers}}
@@ -121,10 +121,10 @@
 {{#extensionMethods}}
 <div>
   {{#definition}}
-    <xref uid="{{definition}}" altProperty="fullName" displayProperty="nameWithType"/>
+    <xref uid="{{definition}}" altProperty="fullName" displayProperty="nameWithType"/>{{#showAppliesToBadge}} <span class="applies-to ms-2 text-body-secondary">{{>partials/appliesTo}}</span>{{/showAppliesToBadge}}
   {{/definition}}
   {{^definition}}
-    <xref uid="{{uid}}" altProperty="fullName" displayProperty="nameWithType"/>
+    <xref uid="{{uid}}" altProperty="fullName" displayProperty="nameWithType"/>{{#showAppliesToBadge}} <span class="applies-to ms-2 text-body-secondary">{{>partials/appliesTo}}</span>{{/showAppliesToBadge}}
   {{/definition}}
 </div>
 {{/extensionMethods}}
@@ -137,9 +137,9 @@
 <h2 id="{{id}}">{{>partials/classSubtitle}}</h2>
 <dl class="parameters">
 {{#children}}
-  <dt id="{{id}}"><code>{{syntax.content.0.value}}</code></dt>
-  {{#remarks}}<dd>{{{summary}}}{{{remarks}}}</dd>{{/remarks}}
-  {{^remarks}}<dd>{{{summary}}}</dd>{{/remarks}}
+  <dt id="{{id}}"{{#appliesToData}} data-applies-to="{{appliesToData}}"{{/appliesToData}}><code>{{syntax.content.0.value}}</code>{{#showAppliesToBadge}} <span class="applies-to ms-2 fw-normal text-body-secondary">{{>partials/appliesTo}}</span>{{/showAppliesToBadge}}</dt>
+  {{#remarks}}<dd>{{{summary}}}{{{remarks}}}{{#hasVariants}}{{>partials/apiVariants}}{{/hasVariants}}</dd>{{/remarks}}
+  {{^remarks}}<dd>{{{summary}}}{{#hasVariants}}{{>partials/apiVariants}}{{/hasVariants}}</dd>{{/remarks}}
 {{/children}}
 </dl>
 {{/children}}
@@ -156,3 +156,4 @@
 <h2 id="{{id}}_remarks">{{__global.remarks}}</h2>
 <div class="markdown level0 remarks">{{{remarks}}}</div>
 {{/remarks}}
+{{>partials/apiVariants}}
