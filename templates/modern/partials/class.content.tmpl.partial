@@ -62,7 +62,7 @@
   <dd>
 {{/implements.0}}
 {{#implements}}
-    <div>{{{specName.0.value}}}{{#showAppliesToBadge}}<span class="applies-to ms-2 text-body-secondary">{{>partials/appliesTo}}</span>{{/showAppliesToBadge}}</div>
+    <div{{#appliesToData}} data-applies-to="{{appliesToData}}"{{/appliesToData}}>{{{specName.0.value}}}{{#showAppliesToBadge}}<span class="applies-to ms-2 text-body-secondary">{{>partials/appliesTo}}</span>{{/showAppliesToBadge}}</div>
 {{/implements}}
 {{#implements.0}}
   </dd>
@@ -76,7 +76,7 @@
   <dd>
 {{/derivedClasses.0}}
 {{#derivedClasses}}
-    <div>{{{specName.0.value}}}{{#showAppliesToBadge}}<span class="applies-to ms-2 text-body-secondary">{{>partials/appliesTo}}</span>{{/showAppliesToBadge}}</div>
+    <div{{#appliesToData}} data-applies-to="{{appliesToData}}"{{/appliesToData}}>{{{specName.0.value}}}{{#showAppliesToBadge}}<span class="applies-to ms-2 text-body-secondary">{{>partials/appliesTo}}</span>{{/showAppliesToBadge}}</div>
 {{/derivedClasses}}
 {{#derivedClasses.0}}
   </dd>
@@ -88,7 +88,7 @@
   <dt>{{__global.derived}}</dt>
   <dd>
 {{#derivedClasses}}
-    <div>{{{specName.0.value}}}{{#showAppliesToBadge}}<span class="applies-to ms-2 text-body-secondary">{{>partials/appliesTo}}</span>{{/showAppliesToBadge}}</div>
+    <div{{#appliesToData}} data-applies-to="{{appliesToData}}"{{/appliesToData}}>{{{specName.0.value}}}{{#showAppliesToBadge}}<span class="applies-to ms-2 text-body-secondary">{{>partials/appliesTo}}</span>{{/showAppliesToBadge}}</div>
 {{/derivedClasses}}
   </dd>
 </dl>
@@ -100,7 +100,7 @@
   <dd>
 {{/inheritedMembers.0}}
 {{#inheritedMembers}}
-  <div>
+  <div{{#appliesToData}} data-applies-to="{{appliesToData}}"{{/appliesToData}}>
   {{#definition}}
     <xref uid="{{definition}}" text="{{nameWithType.0.value}}" alt="{{fullName.0.value}}"/>{{#showAppliesToBadge}} <span class="applies-to ms-2 text-body-secondary">{{>partials/appliesTo}}</span>{{/showAppliesToBadge}}
   {{/definition}}
@@ -119,7 +119,7 @@
   <dd>
 {{/extensionMethods.0}}
 {{#extensionMethods}}
-<div>
+<div{{#appliesToData}} data-applies-to="{{appliesToData}}"{{/appliesToData}}>
   {{#definition}}
     <xref uid="{{definition}}" altProperty="fullName" displayProperty="nameWithType"/>{{#showAppliesToBadge}} <span class="applies-to ms-2 text-body-secondary">{{>partials/appliesTo}}</span>{{/showAppliesToBadge}}
   {{/definition}}
@@ -137,9 +137,9 @@
 <h2 id="{{id}}">{{>partials/classSubtitle}}</h2>
 <dl class="parameters">
 {{#children}}
-  <dt id="{{id}}"{{#appliesToData}} data-applies-to="{{appliesToData}}"{{/appliesToData}}><code>{{syntax.content.0.value}}</code>{{#showAppliesToBadge}} <span class="applies-to ms-2 fw-normal text-body-secondary">{{>partials/appliesTo}}</span>{{/showAppliesToBadge}}</dt>
-  {{#remarks}}<dd>{{{summary}}}{{{remarks}}}{{#hasVariants}}{{>partials/apiVariants}}{{/hasVariants}}</dd>{{/remarks}}
-  {{^remarks}}<dd>{{{summary}}}{{#hasVariants}}{{>partials/apiVariants}}{{/hasVariants}}</dd>{{/remarks}}
+  <dt id="{{id}}"{{#appliesToData}} data-applies-to="{{appliesToData}}"{{/appliesToData}}>{{#variantViews.0}}<span class="api-contents"><span class="api-content" data-applies-to="{{primaryAppliesToData}}">{{/variantViews.0}}<code>{{syntax.content.0.value}}</code>{{#variantViews.0}}</span>{{/variantViews.0}}{{#variantViews}}<span class="api-content" data-applies-to="{{appliesToData}}" data-search-ignore hidden><code>{{syntax.content.0.value}}</code></span>{{/variantViews}}{{#variantViews.0}}</span>{{/variantViews.0}}{{#showAppliesToBadge}} <span class="applies-to ms-2 fw-normal text-body-secondary">{{>partials/appliesTo}}</span>{{/showAppliesToBadge}}</dt>
+  {{#remarks}}<dd>{{#variantViews.0}}<div class="api-contents"><div class="api-content" data-applies-to="{{primaryAppliesToData}}">{{/variantViews.0}}{{{summary}}}{{{remarks}}}{{#variantViews.0}}</div>{{/variantViews.0}}{{#variantViews}}<div class="api-content" data-applies-to="{{appliesToData}}" data-search-ignore hidden>{{{summary}}}{{{remarks}}}</div>{{/variantViews}}{{#variantViews.0}}</div>{{/variantViews.0}}{{#hasVariants}}{{>partials/apiVariants}}{{/hasVariants}}</dd>{{/remarks}}
+  {{^remarks}}<dd>{{#variantViews.0}}<div class="api-contents"><div class="api-content" data-applies-to="{{primaryAppliesToData}}">{{/variantViews.0}}{{{summary}}}{{#variantViews.0}}</div>{{/variantViews.0}}{{#variantViews}}<div class="api-content" data-applies-to="{{appliesToData}}" data-search-ignore hidden>{{{summary}}}{{{remarks}}}</div>{{/variantViews}}{{#variantViews.0}}</div>{{/variantViews.0}}{{#hasVariants}}{{>partials/apiVariants}}{{/hasVariants}}</dd>{{/remarks}}
 {{/children}}
 </dl>
 {{/children}}
@@ -156,4 +156,3 @@
 <h2 id="{{id}}_remarks">{{__global.remarks}}</h2>
 <div class="markdown level0 remarks">{{{remarks}}}</div>
 {{/remarks}}
-{{>partials/apiVariants}}

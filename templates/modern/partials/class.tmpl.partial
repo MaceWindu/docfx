@@ -20,10 +20,39 @@
   {{#sourceurl}}<a class="header-action link-secondary" title="{{__global.viewSource}}" href="{{sourceurl}}"><i class="bi bi-code-slash"></i></a>{{/sourceurl}}
 </h3>
 
+{{#variantViews.0}}
+<div class="api-contents">
+<div class="api-content" data-applies-to="{{primaryAppliesToData}}">
+{{/variantViews.0}}
 {{>partials/class.member}}
+{{#variantViews.0}}
+</div>
+{{/variantViews.0}}
+{{#variantViews}}
+<div class="api-content" data-applies-to="{{appliesToData}}" data-search-ignore hidden>
+{{>partials/class.member}}
+</div>
+{{/variantViews}}
+{{#variantViews.0}}
+</div>
+{{/variantViews.0}}
 {{>partials/apiVariants}}
 
 {{/children}}
 {{/children}}
 
+{{^hasSeeAlsoVariants}}
 {{>partials/class.seealso}}
+{{/hasSeeAlsoVariants}}
+{{#hasSeeAlsoVariants}}
+<div class="api-contents">
+<div class="api-content" data-applies-to="{{primaryAppliesToData}}">
+{{>partials/class.seealso}}
+</div>
+{{#variantViews}}
+<div class="api-content" data-applies-to="{{appliesToData}}" data-search-ignore hidden>
+{{>partials/class.seealso}}
+</div>
+{{/variantViews}}
+</div>
+{{/hasSeeAlsoVariants}}
